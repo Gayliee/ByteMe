@@ -221,7 +221,12 @@ body.jr-standalone {
 /* Juan is measured by the height the screen has left, with his own
    aspect ratio giving the width. He shrinks on a short phone instead of
    pushing the button off the bottom. */
-.jr-open__juan .juan { display: block; height: 100%; width: auto; max-width: 100%; }
+.jr-open__juan .juan {
+  display: block; height: 100%; width: auto; max-width: 100%;
+  /* A floor, so that in a frame too short to hold him he shrinks to a
+     readable size and the screen scrolls, rather than disappearing. */
+  min-height: 150px;
+}
 
 .jr-open__foot { display: grid; gap: 12px; justify-items: center; animation: riseIn 620ms 260ms var(--ease-out) both; }
 
