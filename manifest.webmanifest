@@ -2,7 +2,7 @@
   "name": "Juan Rights",
   "short_name": "Juan Rights",
   "description": "A pocket guide to Philippine Republic Acts, readable at the counter where you are being refused.",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

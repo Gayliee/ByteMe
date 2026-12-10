@@ -1,0 +1,9 @@
+# Skill bundles and tooling that are not part of the app
+*.zip
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+
+# Local dev-server config
+.claude/

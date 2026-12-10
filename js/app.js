@@ -1,30 +1,36 @@
 /* ============================================================
    JUAN RIGHTS — app runtime
-   Screens: home · results · card · sector · directory · saved
+
+   Screens
+     open     the title screen, the first thing anyone sees
+     home     ask in your own words
+     results  what the matcher found
+     card     Know Your Shield, the full card for a written act
+     hub      the library, five categories
+     cat      one category's acts
+     brief    a library act that has no full card yet
+     dir      who to call
+     saved    cards kept on this device
+
+   The whole app sits on one illustrated scene that never moves between
+   screens, so changing screens feels like turning over a panel in the
+   same place rather than loading a new page.
+
    Cards are cached to IndexedDB so they open with the signal off.
    ============================================================ */
 
 (function () {
-  const { AGENCIES, ACTS, SECTORS, EXAMPLES, VERIFIED_ON, scoreQuery, actByRA, sectorById, actsInSector } = window.JuanData;
-
-  /* ---------------- icons (SVG only, never emoji) ---------------- */
-  const ico = {
-    cross:  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C0392B" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-    school: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0E5FA8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M7 11.5V16c0 1.1 2.2 2 5 2s5-.9 5-2v-4.5"/></svg>',
-    shield: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5F8F22" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>',
-    home:   '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg>',
-    book:   '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 17.5h15"/></svg>',
-    bookmark:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>',
-    phone:  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1.1 1A16 16 0 0 1 4 5.1 1 1 0 0 1 5 4z"/></svg>',
-    chev:   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0E5FA8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
-    back:   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
-    save:   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>',
-    copy:   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>',
-    mic:    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
-    search: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
-  };
+  const { AGENCIES, ACTS, EXAMPLES, VERIFIED_ON, scoreQuery, actByRA } = window.JuanData;
+  const { LIB_CATS, LIB_COUNT, libCat, libByRA, libSearch } = window.JuanLibrary;
+  const ico = window.JuanIcons;
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+  /* The ten written acts predate the library and use the older three-way
+     sector split. This is the only place the two vocabularies meet. */
+  const SECTOR_TO_CAT = { health: 'health', education: 'education', safety: 'rights' };
+  const fullCardsIn = cat => ACTS.filter(a => SECTOR_TO_CAT[a.sector] === cat);
+  const hasFullCard = ra => !!actByRA(ra);
 
   /* ---------------- IndexedDB card cache ---------------- */
   const DB = (() => {
@@ -75,20 +81,38 @@
     this.el = mount;
     mount.__app = this;
     window.__juanApp = window.__juanApp || this;
-    this.state = { screen: 'home', q: '', results: [], act: null, sector: null, offline: false, saved: [], back: 'home' };
+    this.state = {
+      screen: 'open', q: '', results: [], act: null, cat: null, brief: null,
+      offline: false, saved: [], back: 'home', libQ: ''
+    };
     this.el.classList.add('jr-app');
+
     this.el.innerHTML =
-      '<div class="jr-top">' +
-        '<img class="jr-top__mark" src="assets/juan-sun.png" alt="">' +
-        '<img class="jr-top__word" src="assets/juan-wordmark.png" alt="Juan Rights">' +
-        '<span class="jr-top__spacer"></span>' +
-        '<button class="jr-net" data-act="net" type="button" aria-pressed="false">' +
-          '<span class="jr-net__dot"></span><span data-net-label>Online</span></button>' +
+      /* the scene: one fixed illustrated place behind every screen */
+      '<div class="jr-scene" aria-hidden="true">' +
+        '<span class="jr-cloud jr-cloud--1"></span>' +
+        '<span class="jr-cloud jr-cloud--2"></span>' +
+        '<span class="jr-cloud jr-cloud--3"></span>' +
       '</div>' +
+
+      '<div class="jr-top" data-top>' +
+        '<img class="jr-top__mark" src="assets/juan-sun.png" alt="" width="34" height="34">' +
+        '<img class="jr-top__word" src="assets/juan-wordmark.png" alt="Juan Rights" width="120" height="17">' +
+        '<span class="jr-top__spacer"></span>' +
+        '<button class="jr-net" type="button" data-act="net" aria-pressed="false">' +
+          '<span class="jr-net__dot"></span><span data-net-label>Online</span>' +
+        '</button>' +
+      '</div>' +
+
       '<div class="jr-body" data-body></div>' +
       '<div class="jr-toast" role="status" aria-live="polite" data-toast></div>' +
+
+      /* Call confirmation. Written by a teammate and kept as built: it is the
+         one thing in here that stops a real government hotline ringing by
+         accident. */
       '<div class="jr-confirm" data-confirm hidden>' +
         '<div class="jr-confirm__box" role="alertdialog" aria-modal="true" aria-labelledby="jr-confirm-title" aria-describedby="jr-confirm-text">' +
+          '<span class="jr-confirm__ic" aria-hidden="true">' + ico.warn + '</span>' +
           '<h2 id="jr-confirm-title" data-confirm-title></h2>' +
           '<p id="jr-confirm-text">This dials a real government hotline. Only call if you actually need help. Prank or test calls to emergency lines can be penalized.</p>' +
           '<div class="jr-confirm__row">' +
@@ -97,25 +121,33 @@
           '</div>' +
         '</div>' +
       '</div>' +
-      '<nav class="jr-nav" aria-label="Main">' +
-        navBtn('home', 'Home', ico.home) + navBtn('hub', 'Rights', ico.book) +
-        navBtn('saved', 'Saved', ico.bookmark) + navBtn('dir', 'Contacts', ico.phone) +
+
+      '<nav class="jr-nav" aria-label="Main" data-nav-bar>' +
+        navBtn('home', 'Ask', ico.navHome) + navBtn('hub', 'Laws', ico.navBook) +
+        navBtn('saved', 'Saved', ico.navSaved) + navBtn('dir', 'Contacts', ico.navPhone) +
       '</nav>';
 
     this.body = this.el.querySelector('[data-body]');
     this.toastEl = this.el.querySelector('[data-toast]');
     this.el.addEventListener('click', this.onClick.bind(this));
-    this.el.addEventListener('input', e => { if (e.target.matches('[data-q]')) this.state.q = e.target.value; });
+    this.el.addEventListener('input', e => {
+      if (e.target.matches('[data-q]')) this.state.q = e.target.value;
+      if (e.target.matches('[data-libq]')) { this.state.libQ = e.target.value; this.renderLibResults(); }
+    });
     this.el.addEventListener('keydown', e => { if (e.key === 'Escape') this.closeCall(); });
-    this.el.querySelector('[data-confirm]').addEventListener('click', e => { if (e.target === e.currentTarget) this.closeCall(); });
+    this.el.querySelector('[data-confirm]').addEventListener('click', e => {
+      if (e.target === e.currentTarget) this.closeCall();
+    });
     this.el.addEventListener('keydown', e => {
       if (e.target.matches('[data-q]') && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) this.search();
     });
+
     this.refreshSaved().then(() => this.render());
   }
 
   function navBtn(id, label, icon) {
-    return '<button type="button" data-act="nav" data-nav="' + id + '"><span class="jr-nav__ic">' + icon + '</span>' + label + '</button>';
+    return '<button type="button" data-act="nav" data-nav="' + id + '">' +
+      '<span class="jr-nav__ic">' + icon + '</span><span class="jr-nav__lb">' + label + '</span></button>';
   }
 
   JuanApp.prototype.refreshSaved = async function () {
@@ -127,7 +159,7 @@
     this.toastEl.textContent = msg;
     this.toastEl.classList.add('is-on');
     clearTimeout(this._t);
-    this._t = setTimeout(() => this.toastEl.classList.remove('is-on'), 3200);
+    this._t = setTimeout(() => this.toastEl.classList.remove('is-on'), 3400);
   };
 
   JuanApp.prototype.go = function (screen, patch) {
@@ -142,22 +174,22 @@
     this.go('results', { q, results: scoreQuery(q) });
   };
 
+  /* ---------------- events ---------------- */
+
   JuanApp.prototype.onClick = async function (e) {
     const t = e.target.closest('[data-act]');
     if (!t) return;
     const a = t.dataset.act;
 
-    if (a === 'net') {
+    if (a === 'enter') this.go('home');
+    else if (a === 'net') {
       this.state.offline = !this.state.offline;
       this.toast(this.state.offline
-        ? 'Offline. Matching and saved cards still work — only the rewriting step is skipped.'
+        ? 'Offline. Matching and saved cards still work, only the rewriting step is skipped.'
         : 'Back online.');
       this.render();
     }
-    else if (a === 'nav') {
-      const n = t.dataset.nav;
-      this.go(n === 'hub' ? 'hub' : n);
-    }
+    else if (a === 'nav') this.go(t.dataset.nav);
     else if (a === 'call') this.askCall(t);
     else if (a === 'call-cancel') this.closeCall();
     else if (a === 'call-go') {
@@ -167,14 +199,23 @@
     }
     else if (a === 'search') this.search();
     else if (a === 'example') this.search(t.dataset.text);
-    else if (a === 'sector') this.go('sector', { sector: t.dataset.sector });
+    else if (a === 'cat') this.go('cat', { cat: libCat(t.dataset.cat) });
     else if (a === 'open') this.go('card', { act: actByRA(t.dataset.ra) });
+    else if (a === 'brief') {
+      const ra = t.dataset.ra;
+      if (hasFullCard(ra)) this.go('card', { act: actByRA(ra) });
+      else this.go('brief', { brief: libByRA(ra) });
+    }
     else if (a === 'home') this.go('home', { q: '', results: [] });
     else if (a === 'back') this.go(this.state.back === 'card' ? 'home' : this.state.back);
     else if (a === 'save') {
       const ra = t.dataset.ra, act = actByRA(ra);
       if (this.state.saved.includes(ra)) { await DB.del(ra); this.toast('Removed from your saved cards.'); }
-      else { await DB.put({ ra: act.ra, name: act.name, protects: act.protects, notCovered: act.notCovered, say: act.say, agencies: act.agencies, sectionRef: act.sectionRef, url: act.url }); this.toast('Saved to this device. It opens with no signal.'); }
+      else {
+        await DB.put({ ra: act.ra, name: act.name, protects: act.protects, notCovered: act.notCovered,
+                       say: act.say, agencies: act.agencies, sectionRef: act.sectionRef, url: act.url });
+        this.toast('Saved to this device. It opens with no signal.');
+      }
       await this.refreshSaved();
       this.render();
     }
@@ -183,7 +224,7 @@
       try {
         await navigator.clipboard.writeText(cardText(act));
         this.toast('Card copied. Paste it into a message to whoever needs it.');
-      } catch (e) {
+      } catch (err) {
         // Clipboard access is refused in some embedded contexts. Say so
         // plainly rather than reporting a copy that did not happen.
         this.toast('Copying is blocked here. Select the card text by hand.');
@@ -214,143 +255,292 @@
 
   JuanApp.prototype.render = function () {
     const s = this.state;
+    const title = this.el.querySelector('[data-top]');
+    const nav = this.el.querySelector('[data-nav-bar]');
+    const opening = s.screen === 'open';
+
+    this.el.classList.toggle('is-opening', opening);
+    title.hidden = opening;
+    nav.hidden = opening;
+
     const net = this.el.querySelector('.jr-net');
     net.classList.toggle('is-offline', s.offline);
     net.setAttribute('aria-pressed', String(s.offline));
-    net.querySelector('[data-net-label]').textContent = s.offline ? 'Offline · cards only' : 'Online';
+    net.querySelector('[data-net-label]').textContent = s.offline ? 'Offline' : 'Online';
 
-    this.el.querySelectorAll('.jr-nav button').forEach(b => {
-      const map = { home: 'home', hub: 'hub', saved: 'saved', dir: 'dir' };
-      const on = map[b.dataset.nav] === s.screen ||
-                 (b.dataset.nav === 'hub' && (s.screen === 'sector' || s.screen === 'card')) ||
-                 (b.dataset.nav === 'home' && s.screen === 'results');
+    nav.querySelectorAll('button').forEach(b => {
+      const n = b.dataset.nav;
+      const on = n === s.screen ||
+                 (n === 'hub'  && (s.screen === 'cat' || s.screen === 'card' || s.screen === 'brief')) ||
+                 (n === 'home' && s.screen === 'results');
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
 
     const views = {
-      home: this.viewHome, results: this.viewResults, card: this.viewCard,
-      hub: this.viewHub, sector: this.viewSector, dir: this.viewDir, saved: this.viewSaved
+      open: this.viewOpen, home: this.viewHome, results: this.viewResults, card: this.viewCard,
+      hub: this.viewHub, cat: this.viewCat, brief: this.viewBrief, dir: this.viewDir, saved: this.viewSaved
     };
-    this.body.innerHTML = '<div class="jr-screen">' + views[s.screen].call(this) + '</div>';
+
+    this.body.innerHTML = '<div class="jr-screen' + (opening ? ' jr-screen--open' : '') + '">' +
+      views[s.screen].call(this) + '</div>';
+
+    /* One entrance per navigation, and it is the screen that moves, not
+       every element on it. Children only stagger where the screen is a
+       list, and the stagger is capped so the last row never waits. */
+    const screen = this.body.firstChild;
+    screen.classList.add('is-in');
+    screen.querySelectorAll('[data-stagger] > *').forEach((el, i) => {
+      el.style.setProperty('--i', Math.min(i, 7));
+    });
+
+    window.Juan && window.Juan.hydrate && window.Juan.hydrate(this.body);
   };
+
+  /* ---------------- the title screen ---------------- */
+
+  JuanApp.prototype.viewOpen = function () {
+    return '' +
+      '<div class="jr-open">' +
+        '<div class="jr-open__head">' +
+          '<img class="jr-open__word" src="assets/juan-wordmark.png" alt="Juan Rights" width="300" height="43">' +
+          '<p class="jr-ribbon">Your rights, in your words,<br><b>right when you need them.</b></p>' +
+        '</div>' +
+
+        '<div class="jr-open__stage">' +
+          sunRays() +
+          '<div class="jr-open__juan" data-juan=\'{"hold":"card","wave":true,"id":"open"}\'></div>' +
+        '</div>' +
+
+        '<div class="jr-open__foot">' +
+          '<p class="jr-open__cry">Know your rights,<br><span>wherever you are.</span></p>' +
+          '<button class="jr-btn jr-btn--lg jr-btn--sun" type="button" data-act="enter">Use Juan Rights</button>' +
+          '<p class="jr-open__fine">' + LIB_COUNT + ' Republic Acts, offline-ready. Not legal advice.</p>' +
+          '<img class="jr-open__by" src="assets/byteme.webp" alt="Byte Me" width="122" height="38">' +
+        '</div>' +
+      '</div>';
+  };
+
+  /* The Philippine sun from the poster, drawn rather than shipped as an
+     image so it can turn behind Juan without a second file. Eight long
+     rays and eight short ones at 22.5 degrees off them, which is what
+     makes it read as the sun on the flag and not as scattered arrows. */
+  function sunRays() {
+    const ray = (len, w) =>
+      '<path d="M100 100 L' + (100 - w) + ' ' + (100 - len) + ' L100 ' + (100 - len - 7) +
+      ' L' + (100 + w) + ' ' + (100 - len) + ' Z"/>';
+    let out = '';
+    for (let i = 0; i < 8; i++) out += '<g transform="rotate(' + (i * 45) + ' 100 100)">' + ray(76, 11) + '</g>';
+    for (let i = 0; i < 8; i++) out += '<g transform="rotate(' + (i * 45 + 22.5) + ' 100 100)">' + ray(54, 8) + '</g>';
+    return '<svg class="jr-rays" viewBox="0 0 200 200" aria-hidden="true" fill="#FFC629">' + out + '</svg>';
+  }
+
+  /* ---------------- ask ---------------- */
 
   JuanApp.prototype.viewHome = function () {
     return '' +
-      '<div class="jr-hello"><div class="jr-hello__av" aria-hidden="true"></div>' +
-        '<div><h1>Kumusta, Juan!</h1><p>Ano ang nangyari ngayon?</p></div></div>' +
-      '<div class="jr-ask">' +
-        '<label for="jr-q">Your situation</label>' +
-        '<textarea id="jr-q" data-q placeholder="e.g. Pinapabayad muna kami bago tingnan ang pasyente">' + esc(this.state.q) + '</textarea>' +
-        '<button class="jr-btn" type="button" data-act="search">' + ico.search + 'Find the law</button>' +
-        '<p style="font-size:.6875rem;color:var(--ink-faint);margin:0">Tagalog, Taglish or English. Nothing you type is stored or sent anywhere with your name on it.</p>' +
+      '<div class="jr-hello">' +
+        '<div class="jr-hello__av" aria-hidden="true"></div>' +
+        '<div><h1>Kumusta!</h1><p>Ano ang nangyari ngayon?</p></div>' +
       '</div>' +
-      '<div><p class="jr-eyebrow" style="margin:0 0 8px">Try one</p><div class="jr-examples">' +
-        EXAMPLES.slice(0, 4).map(x =>
-          '<button class="jr-example" type="button" data-act="example" data-text="' + esc(x.text) + '">“' + esc(x.text) + '”</button>'
-        ).join('') +
-      '</div></div>' +
-      '<div><p class="jr-eyebrow" style="margin:0 0 8px">Rights hub</p>' + this.sectorTiles() + '</div>';
+
+      '<div class="jr-panel jr-ask">' +
+        '<label for="jr-q">Tell me what happened</label>' +
+        '<textarea id="jr-q" data-q rows="3" placeholder="Hal. pinapabayad muna kami bago tingnan ang pasyente">' + esc(this.state.q) + '</textarea>' +
+        '<button class="jr-btn jr-btn--sun" type="button" data-act="search">' + ico.search + 'Find the law</button>' +
+        '<p class="jr-fine jr-fine--tight">Tagalog, Taglish or English. Nothing you type leaves this phone.</p>' +
+      '</div>' +
+
+      '<section class="jr-sec">' +
+        '<h2 class="jr-h2">' + ico.spark + 'Try one of these</h2>' +
+        '<div class="jr-examples" data-stagger>' +
+          EXAMPLES.slice(0, 4).map(x =>
+            '<button class="jr-example" type="button" data-act="example" data-text="' + esc(x.text) + '">' +
+              esc(x.text) + '</button>').join('') +
+        '</div>' +
+      '</section>' +
+
+      '<section class="jr-sec">' +
+        '<h2 class="jr-h2">' + ico.navBook + 'Or browse by topic</h2>' +
+        this.catTiles(true) +
+      '</section>';
   };
 
-  JuanApp.prototype.sectorTiles = function () {
-    return '<div class="jr-sectors">' + SECTORS.map(s =>
-      '<button class="jr-sector jr-sector--' + s.id + '" type="button" data-act="sector" data-sector="' + s.id + '">' +
-        '<span class="jr-sector__ic">' + ico[s.icon] + '</span>' +
-        '<span><b>' + esc(s.name) + '</b><span>' + esc(s.tl) + ' · ' + actsInSector(s.id).length + ' guides</span></span>' +
-        ico.chev +
-      '</button>').join('') + '</div>';
+  JuanApp.prototype.catTiles = function (compact) {
+    return '<div class="jr-tiles' + (compact ? ' jr-tiles--2' : '') + '" data-stagger>' + LIB_CATS.map(c => {
+      const full = fullCardsIn(c.id).length;
+      return '<button class="jr-tile" data-hue="' + c.hue + '" type="button" data-act="cat" data-cat="' + c.id + '">' +
+        '<span class="jr-tile__ic">' + ico[c.icon] + '</span>' +
+        '<span class="jr-tile__name">' + esc(c.name) + '</span>' +
+        '<span class="jr-tile__meta">' + c.acts.length + ' laws' + (full ? ', ' + full + ' with cards' : '') + '</span>' +
+      '</button>';
+    }).join('') + '</div>';
   };
 
-  JuanApp.prototype.viewHub = function () {
-    return '<div><h1 style="font-family:var(--font-display);font-size:1.4375rem;margin:0 0 4px">Rights hub</h1>' +
-      '<p style="font-size:.875rem;color:var(--ink-soft);margin:0">Ten Republic Acts, in three sectors.</p></div>' +
-      this.sectorTiles() +
-      '<button class="jr-btn jr-btn--ghost" type="button" data-act="nav" data-nav="dir">' + ico.phone + 'Who do I talk to?</button>';
-  };
+  /* ---------------- results ---------------- */
 
   JuanApp.prototype.viewResults = function () {
     const s = this.state;
-    const labels = ['Best match', 'Also possible', 'Also possible'];
     const head =
-      '<button class="jr-back" type="button" data-act="home">' + ico.back + 'New search</button>' +
-      '<p class="jr-said">You said: <b>“' + esc(s.q) + '”</b></p>';
+      backBtn('New search', 'home') +
+      '<p class="jr-said">You said<b>' + esc(s.q) + '</b></p>';
 
     if (!s.results.length) {
       return head +
-        '<div class="jr-nomatch">' +
-          '<div data-juan=\'{"hold":"none","wave":false}\'></div>' +
-          '<h2>We don’t have this law yet</h2>' +
-          '<p>Juan Rights covers ten Republic Acts for now, and we would rather say so than hand you the wrong one. For your situation the Public Attorney’s Office can help.</p>' +
-          '<button class="jr-btn jr-btn--sun jr-btn--sm" type="button" data-act="nav" data-nav="dir">Open the directory</button>' +
+        '<div class="jr-panel jr-blank">' +
+          '<span class="jr-blank__ic" aria-hidden="true">' + ico.empty + '</span>' +
+          '<h2>No match yet</h2>' +
+          '<p>Only ten acts have a full card so far. Try naming the place and the problem, like “ospital, ayaw gamutin” or “school, binu-bully”.</p>' +
+          '<button class="jr-btn jr-btn--ghost" type="button" data-act="nav" data-nav="hub">' + ico.navBook + 'Browse all ' + LIB_COUNT + ' laws</button>' +
         '</div>';
     }
 
-    return head + s.results.map((r, i) =>
-      '<button class="jr-result' + (i === 0 ? ' jr-result--top' : '') + '" type="button" data-act="open" data-ra="' + r.act.ra + '">' +
-        '<span class="jr-rank' + (i ? ' jr-rank--alt' : '') + '">' + labels[i] + ' · ' + esc(sectorById(r.act.sector).name) + '</span>' +
-        '<span class="jr-result__ra">RA ' + r.act.ra + '</span>' +
+    const labels = ['Closest match', 'Also possible', 'Also possible'];
+    return head + '<div class="jr-results" data-stagger>' + s.results.map((r, i) => {
+      const cat = libCat(SECTOR_TO_CAT[r.act.sector]);
+      return '<button class="jr-result" type="button" data-act="open" data-ra="' + r.act.ra + '"' +
+        (i === 0 ? ' data-top-match' : '') + '>' +
+        '<span class="jr-result__rank" data-hue="' + (cat ? cat.hue : 'sky') + '">' + esc(labels[i] || 'Also possible') + '</span>' +
+        '<span class="jr-result__ra">RA ' + esc(r.act.ra) + '</span>' +
         '<span class="jr-result__name">' + esc(r.act.name) + '</span>' +
-        '<span class="jr-result__p">' + esc(r.act.protects) + '</span>' +
-      '</button>'
-    ).join('') +
-    '<p class="jr-fine">Ranked by a keyword match over the ten seeded acts' +
-      (s.offline ? ', running in your browser against the bundled index.' : '.') +
-      ' The match picks the law; nothing here is generated.</p>';
+        '<span class="jr-result__why">matched on ' + esc(r.hits.slice(0, 3).join(', ')) + '</span>' +
+      '</button>';
+    }).join('') + '</div>' +
+    '<p class="jr-fine">Matching happens on this phone, by keyword. It narrows the law down, it does not decide your case.</p>';
   };
 
-  JuanApp.prototype.viewSector = function () {
-    const sec = sectorById(this.state.sector);
-    return '<button class="jr-back" type="button" data-act="back">' + ico.back + 'Back</button>' +
-      '<div><h1 style="font-family:var(--font-display);font-size:1.4375rem;margin:0">' + esc(sec.name) + '</h1>' +
-      '<p style="font-size:.875rem;color:var(--ink-soft);margin:0">' + esc(sec.tl) + '</p></div>' +
-      actsInSector(sec.id).map(a =>
-        '<button class="jr-result" type="button" data-act="open" data-ra="' + a.ra + '">' +
-          '<span class="jr-result__ra">RA ' + a.ra + '</span>' +
-          '<span class="jr-result__name">' + esc(a.name) + '</span>' +
-          '<span class="jr-result__p">' + esc(a.protects) + '</span>' +
-        '</button>').join('');
+  /* ---------------- the library ---------------- */
+
+  JuanApp.prototype.viewHub = function () {
+    return '' +
+      '<div class="jr-head">' +
+        '<h1>The law library</h1>' +
+        '<p>' + LIB_COUNT + ' Republic Acts across five topics.</p>' +
+      '</div>' +
+      '<div class="jr-panel jr-find">' +
+        '<label for="jr-lib">Search the library</label>' +
+        '<div class="jr-find__row">' + ico.search +
+          '<input id="jr-lib" data-libq type="search" autocomplete="off" placeholder="Act number, or a word in the title" value="' + esc(this.state.libQ) + '">' +
+        '</div>' +
+        '<div data-lib-results></div>' +
+      '</div>' +
+      this.catTiles(false) +
+      '<button class="jr-btn jr-btn--ghost" type="button" data-act="nav" data-nav="dir">' + ico.phone + 'Who do I talk to?</button>';
   };
+
+  /* Library search redraws only its own results, so typing never rebuilds
+     the screen under the keyboard. */
+  JuanApp.prototype.renderLibResults = function () {
+    const box = this.el.querySelector('[data-lib-results]');
+    if (!box) return;
+    const q = this.state.libQ.trim();
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    const hits = libSearch(q);
+    box.innerHTML = hits.length
+      ? '<div class="jr-rows jr-rows--flush">' + hits.map(actRow).join('') + '</div>'
+      : '<p class="jr-fine jr-fine--tight">Nothing matches “' + esc(q) + '”.</p>';
+  };
+
+  JuanApp.prototype.viewCat = function () {
+    const c = this.state.cat;
+    if (!c) return this.viewHub();
+    return '' +
+      backBtn('Library', 'hub') +
+      '<div class="jr-cathead" data-hue="' + c.hue + '">' +
+        '<span class="jr-cathead__ic">' + ico[c.icon] + '</span>' +
+        '<div><h1>' + esc(c.name) + '</h1><p>' + esc(c.tl) + '</p></div>' +
+      '</div>' +
+      '<p class="jr-lede">' + esc(c.blurb) + '</p>' +
+      '<div class="jr-rows" data-stagger>' + c.acts.map(actRow).join('') + '</div>';
+  };
+
+  /* One row shape for every act in the library, anywhere it appears. */
+  function actRow(a) {
+    const full = hasFullCard(a.ra);
+    return '<button class="jr-row' + (full ? ' is-full' : '') + '" type="button" data-act="brief" data-ra="' + a.ra + '">' +
+      '<span class="jr-row__ra">' + esc(a.ra) + '</span>' +
+      '<span class="jr-row__main">' +
+        '<b>' + esc(a.title) + '</b>' +
+        '<span class="jr-row__sub">' + a.year + (full ? ' · full card' : '') + '</span>' +
+      '</span>' +
+      '<span class="jr-row__go">' + ico.chev + '</span>' +
+    '</button>';
+  }
+
+  JuanApp.prototype.viewBrief = function () {
+    const b = this.state.brief;
+    if (!b) return this.viewHub();
+    const c = libCat(b.cat);
+    return '' +
+      backBtn(c ? c.name : 'Library', 'cat') +
+      '<article class="jr-panel jr-brief" data-hue="' + (c ? c.hue : 'sky') + '">' +
+        '<p class="jr-brief__ra">RA ' + esc(b.ra) + '</p>' +
+        '<h1>' + esc(b.title) + '</h1>' +
+        '<p class="jr-brief__year">Enacted ' + b.year + '</p>' +
+        '<p class="jr-brief__does">' + esc(b.does) + '</p>' +
+      '</article>' +
+      '<div class="jr-panel jr-pending">' +
+        '<h2 class="jr-h2">' + ico.scroll + 'No full card yet</h2>' +
+        '<p>This act has a summary, not a Know Your Shield card. The cards carry the exact lines you can say out loud and the limits of the act, and they are written one at a time against the official text.</p>' +
+        '<a class="jr-btn jr-btn--ghost" href="https://lawphil.net/" target="_blank" rel="noopener">' + ico.link + 'Find it on LawPhil</a>' +
+      '</div>';
+  };
+
+  /* ---------------- the Know Your Shield card ---------------- */
 
   JuanApp.prototype.viewCard = function () {
     const a = this.state.act || ACTS[1];
     const saved = this.state.saved.includes(a.ra);
-    return '<button class="jr-back" type="button" data-act="back">' + ico.back + 'Back</button>' +
+    return '' +
+      backBtn('Back', null) +
       shieldCard(a, this.state.offline) +
-      '<div style="display:flex;gap:8px">' +
-        '<button class="jr-btn jr-btn--sm ' + (saved ? 'jr-btn--ghost' : 'jr-btn--sun') + '" type="button" data-act="save" data-ra="' + a.ra + '" style="flex:1">' +
+      '<div class="jr-cardbtns">' +
+        '<button class="jr-btn jr-btn--sm ' + (saved ? 'jr-btn--ghost' : 'jr-btn--sun') + '" type="button" data-act="save" data-ra="' + a.ra + '">' +
           ico.save + (saved ? 'Saved' : 'Save offline') + '</button>' +
-        '<button class="jr-btn jr-btn--sm jr-btn--ghost" type="button" data-act="copy" data-ra="' + a.ra + '" style="flex:1">' + ico.copy + 'Copy card</button>' +
+        '<button class="jr-btn jr-btn--sm jr-btn--ghost" type="button" data-act="copy" data-ra="' + a.ra + '">' +
+          ico.copy + 'Copy card</button>' +
       '</div>' +
-      '<div><p class="jr-eyebrow" style="margin:0 0 8px">Who do I talk to?</p>' +
-        '<div style="display:grid;gap:8px">' + a.agencies.map(k => agencyRow(AGENCIES[k])).join('') + '</div></div>' +
+      '<section class="jr-sec">' +
+        '<h2 class="jr-h2">' + ico.phone + 'Who do I talk to?</h2>' +
+        '<div class="jr-rows jr-rows--flush">' + a.agencies.map(k => agencyRow(AGENCIES[k])).join('') + '</div>' +
+      '</section>' +
       '<p class="jr-fine"><b>Not legal advice.</b> Juan Rights tells you what the statute says and points you to the office that enforces it. It does not predict outcomes and does not tell anyone to refuse payment or leave a hospital. For your specific case, consult PAO or a licensed lawyer.</p>';
   };
 
   function shieldCard(a, offline) {
-    return '<article class="jr-shield">' +
+    const c = libCat(SECTOR_TO_CAT[a.sector]);
+    return '<article class="jr-shield" data-hue="' + (c ? c.hue : 'sky') + '">' +
       '<header class="jr-shield__head">' +
-        '<div class="jr-shield__kicker">' +
-          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/></svg>' +
-          'Know Your Shield</div>' +
-        '<div class="jr-shield__ra">RA ' + a.ra + '</div>' +
-        '<div class="jr-shield__name">' + esc(a.name) + '</div>' +
-        '<div class="jr-shield__tl">' + esc(a.tl) + ' · ' + a.year + '</div>' +
+        '<span class="jr-shield__badge">' + ico.rights + 'Know your shield</span>' +
+        '<p class="jr-shield__ra">RA ' + esc(a.ra) + '</p>' +
+        '<h1>' + esc(a.name) + '</h1>' +
+        '<p class="jr-shield__tl">' + esc(a.tl) + ' · ' + a.year + '</p>' +
       '</header>' +
       '<div class="jr-shield__body">' +
-        '<div class="jr-block"><h3>What it protects</h3><p>' + esc(a.protects) + '</p></div>' +
-        '<div class="jr-block jr-say"><h3>What you can say</h3><ul>' +
-          a.say.map(l => '<li>' + esc(l) + '</li>').join('') +
-        '</ul></div>' +
-        '<div class="jr-block jr-not"><h3>Does not cover</h3><p>' + esc(a.notCovered) + '</p></div>' +
-        '<div class="jr-block jr-quote"><h3>Operative provision · ' + esc(a.sectionRef) + '</h3>' +
-          (a.provision
-            ? '<p style="font-weight:700;color:var(--ink)">“' + esc(a.provision) + '”</p>'
-            : '<p>Quoted text is pending the two-person legal read. Verbatim only — we do not print a provision we have not checked against the source.</p>') +
-          '<a href="' + a.url + '" target="_blank" rel="noopener">Read RA ' + a.ra + ' on LawPhil →</a>' +
+        '<div class="jr-block">' +
+          '<h2>' + ico.rights + 'What it protects</h2>' +
+          '<p>' + esc(a.protects) + '</p>' +
         '</div>' +
-        '<div class="jr-meta"><span>' + (offline ? 'Opened from device cache' : 'Save it and it opens offline') + '</span>' +
-          '<span>Legal read: pending</span></div>' +
-      '</div></article>';
+        '<div class="jr-block jr-block--say">' +
+          '<h2>' + ico.quote + 'What you can say</h2>' +
+          '<ul>' + a.say.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>' +
+        '</div>' +
+        '<div class="jr-block jr-block--not">' +
+          '<h2>' + ico.block + 'What it does not cover</h2>' +
+          '<p>' + esc(a.notCovered) + '</p>' +
+        '</div>' +
+        '<div class="jr-block jr-block--quote">' +
+          '<h2>' + ico.scroll + 'Operative provision, ' + esc(a.sectionRef) + '</h2>' +
+          (a.provision
+            ? '<p class="jr-quoted">“' + esc(a.provision) + '”</p>'
+            : '<p>Pending our two-person legal read. We quote a provision only after both of us have checked it against the official text, so nothing invented ever appears here.</p>') +
+          '<a href="' + a.url + '" target="_blank" rel="noopener">' + ico.link + 'Read RA ' + esc(a.ra) + ' on LawPhil</a>' +
+        '</div>' +
+      '</div>' +
+      '<footer class="jr-shield__foot">' +
+        '<span>' + (offline ? 'Opened from this device' : 'Save it and it opens offline') + '</span>' +
+        '<span>Legal read pending</span>' +
+      '</footer>' +
+    '</article>';
   }
 
   /* The Shield card as plain text, for the Copy button. Shaped to be pasted
@@ -370,63 +560,76 @@
     return L.join('\n');
   }
 
+  /* ---------------- contacts ---------------- */
+
   function agencyRow(ag) {
     const dial = /^[\d()\s+-]+$/.test(ag.tel) ? ag.tel.replace(/[^\d+]/g, '') : '';
     return '<div class="jr-agency">' +
       '<span class="jr-agency__badge">' + esc(ag.code) + '</span>' +
-      '<span><b>' + esc(ag.short) + '</b><span>' + esc(ag.name) + ' · ' + esc(ag.tel) + '</span></span>' +
-      (dial ? '<button class="jr-agency__call" type="button" data-act="call" data-tel="' + dial + '" data-name="' + esc(ag.short) + '" data-shown="' + esc(ag.tel) + '">Call</button>'
-            : '<span class="jr-agency__badge" style="background:var(--sand)">Visit</span>') +
+      '<span class="jr-agency__main"><b>' + esc(ag.short) + '</b>' +
+        '<span>' + esc(ag.name) + '</span>' +
+        '<span class="jr-agency__tel">' + esc(ag.tel) + '</span></span>' +
+      (dial
+        ? '<button class="jr-agency__call" type="button" data-act="call" data-tel="' + dial +
+          '" data-name="' + esc(ag.short) + '" data-shown="' + esc(ag.tel) + '">' + ico.phone + '<span>Call</span></button>'
+        : '<span class="jr-agency__visit">Visit</span>') +
     '</div>';
   }
 
   JuanApp.prototype.viewDir = function () {
-    return '<div><h1 style="font-family:var(--font-display);font-size:1.4375rem;margin:0 0 4px">Who do I talk to?</h1>' +
-      '<p style="font-size:.875rem;color:var(--ink-soft);margin:0">One tap to call the office that enforces the act.</p></div>' +
-      '<div style="display:grid;gap:8px">' + Object.keys(AGENCIES).map(k => agencyRow(AGENCIES[k])).join('') + '</div>' +
+    return '' +
+      '<div class="jr-head"><h1>Who do I talk to?</h1><p>The office that enforces each act.</p></div>' +
+      '<div class="jr-rows jr-rows--flush" data-stagger>' +
+        Object.keys(AGENCIES).map(k => agencyRow(AGENCIES[k])).join('') +
+      '</div>' +
       '<p class="jr-fine">' + (VERIFIED_ON
         ? 'Numbers verified against each agency’s own published page on ' + VERIFIED_ON + '.'
-        : '<b>Not yet verified.</b> These numbers still need checking against each agency’s own published page before the demo. The verification date will be printed here once that pass is done.') +
+        : '<b>Not yet verified.</b> These numbers still need checking against each agency’s own published page. The date of that check will appear here once it is done.') +
       '</p>';
   };
 
-  JuanApp.prototype.viewSaved = function () { return this.renderSaved(); };
-  JuanApp.prototype.renderSaved = function () {
-    const list = this.state.saved;
-    if (!list.length) {
-      return '<div class="jr-nomatch">' +
-        '<div data-juan=\'{"hold":"card","wave":false}\'></div>' +
-        '<h2>No saved cards yet</h2>' +
-        '<p>Open any act and tap <b>Save offline</b>. The card is written to this device, so it still opens in a basement emergency room with no signal.</p>' +
-        '<button class="jr-btn jr-btn--sun jr-btn--sm" type="button" data-act="nav" data-nav="hub">Browse the rights hub</button>' +
-      '</div>';
+  /* ---------------- saved ---------------- */
+
+  JuanApp.prototype.viewSaved = function () {
+    const s = this.state;
+    const head = '<div class="jr-head"><h1>Saved cards</h1><p>' +
+      (s.saved.length
+        ? s.saved.length + ' on this device. No account, no sync.'
+        : 'Nothing saved yet.') + '</p></div>';
+
+    if (!s.saved.length) {
+      return head +
+        '<div class="jr-panel jr-blank">' +
+          '<span class="jr-blank__ic" aria-hidden="true">' + ico.empty + '</span>' +
+          '<h2>Save a card before you need it</h2>' +
+          '<p>A saved card opens with no signal, which is the point. Open any law with a full card and tap Save offline.</p>' +
+          '<button class="jr-btn jr-btn--sun" type="button" data-act="nav" data-nav="hub">' + ico.navBook + 'Open the library</button>' +
+        '</div>';
     }
-    return '<div><h1 style="font-family:var(--font-display);font-size:1.4375rem;margin:0 0 4px">Saved cards</h1>' +
-      '<p style="font-size:.875rem;color:var(--ink-soft);margin:0">' + list.length + ' card' + (list.length > 1 ? 's' : '') + ' on this device. No account, no sync.</p></div>' +
-      list.map(ra => { const a = actByRA(ra); return a ?
-        '<button class="jr-result" type="button" data-act="open" data-ra="' + a.ra + '">' +
-          '<span class="jr-rank jr-rank--alt">On this device</span>' +
-          '<span class="jr-result__ra">RA ' + a.ra + '</span>' +
-          '<span class="jr-result__name">' + esc(a.name) + '</span>' +
-        '</button>' : ''; }).join('');
+
+    return head + '<div class="jr-rows" data-stagger>' + s.saved.map(ra => {
+      const a = actByRA(ra);
+      if (!a) return '';
+      const c = libCat(SECTOR_TO_CAT[a.sector]);
+      return '<button class="jr-row is-full" data-hue="' + (c ? c.hue : 'sky') + '" type="button" data-act="open" data-ra="' + a.ra + '">' +
+        '<span class="jr-row__ra">' + esc(a.ra) + '</span>' +
+        '<span class="jr-row__main"><b>' + esc(a.name) + '</b>' +
+          '<span class="jr-row__sub">Ready offline</span></span>' +
+        '<span class="jr-row__go">' + ico.chev + '</span>' +
+      '</button>';
+    }).join('') + '</div>';
   };
 
-  /* re-hydrate any Juan placeholders the screens inject */
-  const origRender = JuanApp.prototype.render;
-  JuanApp.prototype.render = function () {
-    origRender.call(this);
-    if (window.Juan) {
-      this.body.querySelectorAll('[data-juan]').forEach((el, i) => {
-        let o = {}; try { o = JSON.parse(el.getAttribute('data-juan') || '{}'); } catch (e) {}
-        el.innerHTML = window.Juan.svg(Object.assign({ id: 'app' + i + Date.now().toString(36) }, o));
-      });
-    }
-  };
+  /* ---------------- shared bits ---------------- */
 
-  window.JuanApp = JuanApp;
+  function backBtn(label, to) {
+    return '<button class="jr-back" type="button" data-act="' + (to ? 'nav' : 'back') + '"' +
+      (to ? ' data-nav="' + to + '"' : '') + '>' + ico.back + esc(label) + '</button>';
+  }
+
+  /* ---------------- boot ---------------- */
 
   window.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-juan-app]').forEach(el => new JuanApp(el));
   });
 })();
-

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Juan Rights — Find the law</title>
-<meta name="claude:search" content="The Juan Rights app on its own: describe a problem in Tagalog, Taglish or English and it returns the matching Philippine Republic Act, what you can say out loud, what the act does not cover, and the agency that enforces it. You can save a card to your own device and browse the acts by sector. A phone-shaped interface in soft claymorphism with a cartoon mascot. Like a know-your-rights pocket reference or a legal lookup tool.">
+<title>Juan Rights</title>
+<meta name="claude:search" content="Juan Rights, a pocket guide to Philippine law. It opens on a poster-style title screen with a cartoon boy in a salakot hat standing on a grassy hill, then you describe a problem in Tagalog, Taglish or English and it returns the matching Republic Act, what you can say out loud, what the act does not cover, and the office to call. It also holds a browsable library of Republic Acts by topic and keeps cards on the device for offline use. Bright claymorphism in sun yellow, sky blue and cream. Like a know-your-rights pocket reference or a legal lookup app.">
 <meta name="description" content="Describe what is happening in your own words. Juan Rights returns the Republic Act, what you can say, and the office that enforces it.">
-<meta name="theme-color" content="#BCE2FA">
+<meta name="theme-color" content="#8FCEF5">
 <link rel="icon" href="assets/app-icon.png">
 <link rel="apple-touch-icon" href="assets/app-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -16,32 +16,46 @@
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/app.css">
 <style>
-  /* print a Know Your Shield card on paper */
+  /* A Know Your Shield card printed on paper. Browsers inside an embedded
+     frame refuse window.print(), which is why the app offers Copy card
+     rather than a Print button, but Ctrl+P on the real page still works
+     and should produce something worth carrying. */
   @media print {
-    .jr-top, .jr-nav, .jr-back, .jr-toast, .jr-btn, .jr-fine { display: none !important; }
-    .jr-app { height: auto !important; border: 0 !important; box-shadow: none !important; }
-    .jr-body { overflow: visible !important; }
+    .jr-top, .jr-nav, .jr-back, .jr-toast, .jr-btn, .jr-fine,
+    .jr-scene, .jr-cardbtns, .jr-confirm { display: none !important; }
     body.jr-standalone { background: #fff !important; padding: 0 !important; display: block !important; }
-    .jr-shield { break-inside: avoid; }
+    .jr-app {
+      height: auto !important; max-width: none !important;
+      border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+    }
+    .jr-body { overflow: visible !important; }
+    .jr-screen { padding: 0 !important; }
+    .jr-shield { break-inside: avoid; box-shadow: none !important; }
   }
 </style>
 </head>
 <body class="jr-standalone">
 
-<div id="app" data-juan-app></div>
+<main id="app" data-juan-app></main>
 
 <script src="js/data.js"></script>
+<script src="js/library.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/juan.js"></script>
 <script src="js/app.js"></script>
 <script>
-  // Deep link: index.html#ra10932 opens that card directly.
+  /* Deep link: #ra10932 opens that law straight away and skips the title
+     screen. A link into a specific act was already a deliberate choice,
+     and making someone tap past a splash to reach it would be rude. */
   window.addEventListener('DOMContentLoaded', () => {
     const m = /^#ra(\d+)$/.exec(location.hash || '');
+    if (!m) return;
     const app = document.getElementById('app').__app;
-    if (m && app) {
-      const act = window.JuanData.actByRA(m[1]);
-      if (act) app.go('card', { act });
-    }
+    if (!app) return;
+    const act = window.JuanData.actByRA(m[1]);
+    if (act) { app.go('card', { act }); return; }
+    const brief = window.JuanLibrary.libByRA(m[1]);
+    if (brief) app.go('brief', { brief });
   });
 </script>
 </body>

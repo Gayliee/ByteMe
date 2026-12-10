@@ -40,6 +40,16 @@
   --rose-500: #E4572E;  /* destructive / "does not cover" */
   --rose-700: #A8321A;
 
+  /* Grape is the one hue not in the poster. The library needs five
+     categories to be told apart at a glance and the poster gives four;
+     this is the fifth, pitched to sit beside the sky blue without
+     competing with the sun yellow, which stays the single accent. */
+  --grape-100: #EFE9FC;
+  --grape-200: #DCD2F7;
+  --grape-300: #BBA8EE;
+  --grape-500: #7C5CCA;
+  --grape-700: #51379A;
+
   /* ---- Surfaces ---- */
   --cream: #FFFBEF;
   --paper: #FFFFFF;
@@ -72,12 +82,26 @@
   --clay-flat:  0 3px 0 0 rgba(27, 59, 95, .18);
   --clay-inset: inset 0 3px 6px rgba(22, 48, 79, .10), inset 0 -2px 0 rgba(255,255,255,.7);
 
-  /* ---- Radius ---- */
+  /* ---- Radius, by role rather than by size ----
+     Shared radii across every element is what makes a UI read as a kit of
+     identical cards. Each role here gets its own, so a shield card never
+     looks like a list row that happens to be taller. */
+  --r-row:    14px;   /* list rows, agency rows */
+  --r-field:  16px;   /* inputs, small chips */
+  --r-tile:   20px;   /* category tiles */
+  --r-panel:  24px;   /* floating panels on the scene */
+  --r-card:   28px;   /* the Know Your Shield card, the heaviest thing */
+  --r-pill:   999px;
+
+  /* kept: older rules still name these */
   --r-sm: 10px;
   --r-md: 16px;
   --r-lg: 22px;
   --r-xl: 30px;
-  --r-pill: 999px;
+
+  /* ---- Sticker type: the poster's own lettering treatment ---- */
+  --sticker-sm: 0 2px 0 #1B3B5F, 0 3px 0 rgba(27,59,95,.25);
+  --sticker-lg: 0 3px 0 #1B3B5F, 0 6px 0 rgba(27,59,95,.22), 0 10px 16px rgba(22,48,79,.22);
 
   /* ---- Spacing (density 4 — standard) ---- */
   --space-1: 4px;
@@ -110,6 +134,16 @@
   --dur-mid: 240ms;
   --dur-slow: 420ms;
 
+  /* ---- Category hues ----
+     One row per library category. Everything that represents a category
+     (tile, badge, card header, active row) reads these three, so a
+     category looks the same everywhere without a rule per category. */
+  --hue-rose-soft: #FFE4DD;  --hue-rose-mid: #FFB3A7;  --hue-rose-deep: #A8321A;
+  --hue-sky-soft:  #DCF0FD;  --hue-sky-mid:  #8FCEF5;  --hue-sky-deep:  #0A4780;
+  --hue-leaf-soft: #EEF8DC;  --hue-leaf-mid: #C3E38A;  --hue-leaf-deep: #3F6314;
+  --hue-grape-soft:#EFE9FC;  --hue-grape-mid:#BBA8EE;  --hue-grape-deep:#51379A;
+  --hue-clay-soft: #FBEEDA;  --hue-clay-mid: #E0AE63;  --hue-clay-deep: #7E5518;
+
   /* ---- Layout ---- */
   --page: 1180px;
   --page-wide: 1340px;
@@ -125,4 +159,8 @@
     transition-duration: .001ms !important;
     scroll-behavior: auto !important;
   }
+  /* Entrances are written as animations that end at the resting state, so
+     collapsing their duration above already leaves everything in place.
+     Transforms are deliberately NOT blanket-reset: several elements are
+     positioned with one, and wiping those moves them off screen. */
 }

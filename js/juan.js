@@ -141,14 +141,21 @@ function juanSVG(o = {}) {
 </svg>`;
 }
 
-if (typeof window !== 'undefined') {
-  window.Juan = { svg: juanSVG, palette: JUAN_PALETTE };
-  // Hydrate any <div data-juan='{"hold":"tablet"}'> on the page.
-  window.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('[data-juan]').forEach((el, i) => {
-      let opts = {};
-      try { opts = JSON.parse(el.getAttribute('data-juan') || '{}'); } catch (e) { /* defaults */ }
-      el.innerHTML = juanSVG(Object.assign({ id: 'j' + i }, opts));
-    });
+/* Fill every <div data-juan='{"hold":"card"}'> under `root` with a Juan.
+   The app re-renders its screen on every navigation, so this runs again
+   after each one; already-filled placeholders are skipped, which keeps a
+   waving Juan from restarting his animation mid-wave on an unrelated
+   screen change. */
+function hydrateJuan(root) {
+  (root || document).querySelectorAll('[data-juan]').forEach((el, i) => {
+    if (el.firstElementChild) return;
+    let opts = {};
+    try { opts = JSON.parse(el.getAttribute('data-juan') || '{}'); } catch (e) { /* defaults */ }
+    el.innerHTML = juanSVG(Object.assign({ id: 'j' + i }, opts));
   });
+}
+
+if (typeof window !== 'undefined') {
+  window.Juan = { svg: juanSVG, palette: JUAN_PALETTE, hydrate: hydrateJuan };
+  window.addEventListener('DOMContentLoaded', () => hydrateJuan(document));
 }
