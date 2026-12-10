@@ -21,16 +21,11 @@
 
 (function () {
   const { AGENCIES, ACTS, EXAMPLES, VERIFIED_ON, scoreQuery, actByRA } = window.JuanData;
-  const { LIB_CATS, LIB_COUNT, libCat, libByRA, libSearch } = window.JuanLibrary;
+  const { LIB_CATS, LIB_COUNT, libCat, libSearch } = window.JuanLibrary;
   const ico = window.JuanIcons;
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 
-  /* The ten written acts predate the library and use the older three-way
-     sector split. This is the only place the two vocabularies meet. */
-  const SECTOR_TO_CAT = { health: 'health', education: 'education', safety: 'rights' };
-  const fullCardsIn = cat => ACTS.filter(a => SECTOR_TO_CAT[a.sector] === cat);
-  const hasFullCard = ra => !!actByRA(ra);
 
   /* ---------------- IndexedDB card cache ---------------- */
   const DB = (() => {
@@ -82,7 +77,7 @@
     mount.__app = this;
     window.__juanApp = window.__juanApp || this;
     this.state = {
-      screen: 'open', q: '', results: [], act: null, cat: null, brief: null,
+      screen: 'open', q: '', results: [], act: null, cat: null,
       offline: false, saved: [], back: 'home', libQ: ''
     };
     this.el.classList.add('jr-app');
@@ -201,11 +196,6 @@
     else if (a === 'example') this.search(t.dataset.text);
     else if (a === 'cat') this.go('cat', { cat: libCat(t.dataset.cat) });
     else if (a === 'open') this.go('card', { act: actByRA(t.dataset.ra) });
-    else if (a === 'brief') {
-      const ra = t.dataset.ra;
-      if (hasFullCard(ra)) this.go('card', { act: actByRA(ra) });
-      else this.go('brief', { brief: libByRA(ra) });
-    }
     else if (a === 'home') this.go('home', { q: '', results: [] });
     else if (a === 'back') this.go(this.state.back === 'card' ? 'home' : this.state.back);
     else if (a === 'save') {
@@ -271,14 +261,14 @@
     nav.querySelectorAll('button').forEach(b => {
       const n = b.dataset.nav;
       const on = n === s.screen ||
-                 (n === 'hub'  && (s.screen === 'cat' || s.screen === 'card' || s.screen === 'brief')) ||
+                 (n === 'hub'  && (s.screen === 'cat' || s.screen === 'card')) ||
                  (n === 'home' && s.screen === 'results');
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
 
     const views = {
       open: this.viewOpen, home: this.viewHome, results: this.viewResults, card: this.viewCard,
-      hub: this.viewHub, cat: this.viewCat, brief: this.viewBrief, dir: this.viewDir, saved: this.viewSaved
+      hub: this.viewHub, cat: this.viewCat, dir: this.viewDir, saved: this.viewSaved
     };
 
     this.body.innerHTML = '<div class="jr-screen' + (opening ? ' jr-screen--open' : '') + '">' +
@@ -366,14 +356,12 @@
   };
 
   JuanApp.prototype.catTiles = function (compact) {
-    return '<div class="jr-tiles' + (compact ? ' jr-tiles--2' : '') + '" data-stagger>' + LIB_CATS.map(c => {
-      const full = fullCardsIn(c.id).length;
-      return '<button class="jr-tile" data-hue="' + c.hue + '" type="button" data-act="cat" data-cat="' + c.id + '">' +
+    return '<div class="jr-tiles' + (compact ? ' jr-tiles--2' : '') + '" data-stagger>' + LIB_CATS.map(c =>
+      '<button class="jr-tile" data-hue="' + c.hue + '" type="button" data-act="cat" data-cat="' + c.id + '">' +
         '<span class="jr-tile__ic">' + ico[c.icon] + '</span>' +
         '<span class="jr-tile__name">' + esc(c.name) + '</span>' +
-        '<span class="jr-tile__meta">' + c.acts.length + ' laws' + (full ? ', ' + full + ' with cards' : '') + '</span>' +
-      '</button>';
-    }).join('') + '</div>';
+        '<span class="jr-tile__meta">' + c.acts.length + ' laws</span>' +
+      '</button>').join('') + '</div>';
   };
 
   /* ---------------- results ---------------- */
@@ -389,14 +377,14 @@
         '<div class="jr-panel jr-blank">' +
           '<span class="jr-blank__ic" aria-hidden="true">' + ico.empty + '</span>' +
           '<h2>No match yet</h2>' +
-          '<p>Only ten acts have a full card so far. Try naming the place and the problem, like “ospital, ayaw gamutin” or “school, binu-bully”.</p>' +
+          '<p>Try naming the place and the problem together, like “ospital, ayaw gamutin” or “school, binu-bully”. The matcher works on everyday words, not legal ones.</p>' +
           '<button class="jr-btn jr-btn--ghost" type="button" data-act="nav" data-nav="hub">' + ico.navBook + 'Browse all ' + LIB_COUNT + ' laws</button>' +
         '</div>';
     }
 
     const labels = ['Closest match', 'Also possible', 'Also possible'];
     return head + '<div class="jr-results" data-stagger>' + s.results.map((r, i) => {
-      const cat = libCat(SECTOR_TO_CAT[r.act.sector]);
+      const cat = libCat(r.act.cat);
       return '<button class="jr-result" type="button" data-act="open" data-ra="' + r.act.ra + '"' +
         (i === 0 ? ' data-top-match' : '') + '>' +
         '<span class="jr-result__rank" data-hue="' + (cat ? cat.hue : 'sky') + '">' + esc(labels[i] || 'Also possible') + '</span>' +
@@ -453,37 +441,21 @@
       '<div class="jr-rows" data-stagger>' + c.acts.map(actRow).join('') + '</div>';
   };
 
-  /* One row shape for every act in the library, anywhere it appears. */
+  /* One row shape for every act in the library, anywhere it appears. The
+     subtitle is the year and the Tagalog name, because someone scanning a
+     list of twenty-three acts is looking for a word they recognise, not a
+     date. */
   function actRow(a) {
-    const full = hasFullCard(a.ra);
-    return '<button class="jr-row' + (full ? ' is-full' : '') + '" type="button" data-act="brief" data-ra="' + a.ra + '">' +
+    const c = libCat(a.cat);
+    return '<button class="jr-row is-full" data-hue="' + (c ? c.hue : 'sky') + '" type="button" data-act="open" data-ra="' + a.ra + '">' +
       '<span class="jr-row__ra">' + esc(a.ra) + '</span>' +
       '<span class="jr-row__main">' +
-        '<b>' + esc(a.title) + '</b>' +
-        '<span class="jr-row__sub">' + a.year + (full ? ' · full card' : '') + '</span>' +
+        '<b>' + esc(a.name) + '</b>' +
+        '<span class="jr-row__sub">' + a.year + ' · ' + esc(a.tl) + '</span>' +
       '</span>' +
       '<span class="jr-row__go">' + ico.chev + '</span>' +
     '</button>';
   }
-
-  JuanApp.prototype.viewBrief = function () {
-    const b = this.state.brief;
-    if (!b) return this.viewHub();
-    const c = libCat(b.cat);
-    return '' +
-      backBtn(c ? c.name : 'Library', 'cat') +
-      '<article class="jr-panel jr-brief" data-hue="' + (c ? c.hue : 'sky') + '">' +
-        '<p class="jr-brief__ra">RA ' + esc(b.ra) + '</p>' +
-        '<h1>' + esc(b.title) + '</h1>' +
-        '<p class="jr-brief__year">Enacted ' + b.year + '</p>' +
-        '<p class="jr-brief__does">' + esc(b.does) + '</p>' +
-      '</article>' +
-      '<div class="jr-panel jr-pending">' +
-        '<h2 class="jr-h2">' + ico.scroll + 'No full card yet</h2>' +
-        '<p>This act has a summary, not a Know Your Shield card. The cards carry the exact lines you can say out loud and the limits of the act, and they are written one at a time against the official text.</p>' +
-        '<a class="jr-btn jr-btn--ghost" href="https://lawphil.net/" target="_blank" rel="noopener">' + ico.link + 'Find it on LawPhil</a>' +
-      '</div>';
-  };
 
   /* ---------------- the Know Your Shield card ---------------- */
 
@@ -507,7 +479,7 @@
   };
 
   function shieldCard(a, offline) {
-    const c = libCat(SECTOR_TO_CAT[a.sector]);
+    const c = libCat(a.cat);
     return '<article class="jr-shield" data-hue="' + (c ? c.hue : 'sky') + '">' +
       '<header class="jr-shield__head">' +
         '<span class="jr-shield__badge">' + ico.rights + 'Know your shield</span>' +
@@ -529,7 +501,7 @@
           '<p>' + esc(a.notCovered) + '</p>' +
         '</div>' +
         '<div class="jr-block jr-block--quote">' +
-          '<h2>' + ico.scroll + 'Operative provision, ' + esc(a.sectionRef) + '</h2>' +
+          '<h2>' + ico.scroll + 'Operative provision' + (a.sectionRef ? ', ' + esc(a.sectionRef) : '') + '</h2>' +
           (a.provision
             ? '<p class="jr-quoted">“' + esc(a.provision) + '”</p>'
             : '<p>Pending our two-person legal read. We quote a provision only after both of us have checked it against the official text, so nothing invented ever appears here.</p>') +
@@ -555,7 +527,7 @@
     L.push('', 'WHAT IT DOES NOT COVER', a.notCovered, '');
     L.push('WHO TO CALL');
     a.agencies.forEach(k => { const g = AGENCIES[k]; if (g) L.push('· ' + g.short + ' — ' + g.tel); });
-    L.push('', 'Source: ' + a.sectionRef + ' — ' + a.url);
+    L.push('', 'Source: ' + (a.sectionRef ? a.sectionRef + ' — ' : '') + a.url);
     L.push('The quoted provision is pending our legal read. Not legal advice.');
     return L.join('\n');
   }
@@ -610,7 +582,7 @@
     return head + '<div class="jr-rows" data-stagger>' + s.saved.map(ra => {
       const a = actByRA(ra);
       if (!a) return '';
-      const c = libCat(SECTOR_TO_CAT[a.sector]);
+      const c = libCat(a.cat);
       return '<button class="jr-row is-full" data-hue="' + (c ? c.hue : 'sky') + '" type="button" data-act="open" data-ra="' + a.ra + '">' +
         '<span class="jr-row__ra">' + esc(a.ra) + '</span>' +
         '<span class="jr-row__main"><b>' + esc(a.name) + '</b>' +

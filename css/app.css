@@ -178,14 +178,16 @@ body.jr-standalone {
    so it survives any text length without the ends drifting out of line. */
 .jr-ribbon {
   position: relative;
-  margin: -4px auto 0; padding: 9px 30px 10px;
-  width: min(100%, 320px);
-  background: var(--sky-500);
+  margin: -4px auto 0; padding: 10px 40px 11px;
+  /* Sized to the words, not to the screen, so the banner never stretches
+     into a blue bar across the whole phone. */
+  width: fit-content; max-width: 100%;
+  /* A dark strip along the bottom edge instead of a drop shadow: the
+     clip-path that cuts the ends would cut a box-shadow off with them. */
+  background: linear-gradient(var(--sky-500) 0 calc(100% - 5px), #0A4780 calc(100% - 5px) 100%);
   color: #fff;
-  font-family: var(--font-display); font-weight: 600; font-size: .8125rem; line-height: 1.38;
-  box-shadow: 0 3px 0 0 #0A4780;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - 18px) 50%, 100% 0,
-                     100% 100%, 0 100%, 18px 50%);
+  font-family: var(--font-display); font-weight: 600; font-size: .8125rem; line-height: 1.42;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 50%, 100% 100%, 0 100%, 22px 50%);
 }
 .jr-ribbon b { color: var(--sun-300); font-weight: 800; }
 
@@ -250,6 +252,29 @@ body.jr-standalone {
 
 @keyframes dropIn { from { opacity: 0; transform: translateY(-22px); } to { opacity: 1; transform: none; } }
 @keyframes riseIn { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+
+/* Juan waves on the title screen and nowhere else. The arm pivots at the
+   shoulder, which is where the sleeve meets the torso in the drawing. */
+.juan-arm-wave { transform-origin: 96px 236px; }
+.juan-arm-wave.is-waving { animation: wave 2.6s var(--ease-out) infinite; }
+@keyframes wave {
+  0%, 62%, 100% { transform: rotate(0deg); }
+  68%  { transform: rotate(-15deg); }
+  74%  { transform: rotate(7deg); }
+  80%  { transform: rotate(-13deg); }
+  86%  { transform: rotate(5deg); }
+  92%  { transform: rotate(-4deg); }
+}
+.juan-body { transform-origin: 150px 500px; animation: juanBob 4.8s var(--ease-out) infinite; }
+@keyframes juanBob {
+  0%, 100% { transform: translateY(0) }
+  50%      { transform: translateY(-7px) }
+}
+.juan-shadow { animation: juanShadow 4.8s var(--ease-out) infinite; transform-origin: 150px 498px; }
+@keyframes juanShadow {
+  0%, 100% { transform: scale(1); opacity: .13 }
+  50%      { transform: scale(.92); opacity: .09 }
+}
 
 /* ---------- buttons ---------- */
 
@@ -468,11 +493,14 @@ body.jr-standalone {
   border: var(--line-thin); border-radius: 9px;
   font-family: var(--font-display); font-weight: 800; font-size: .8125rem;
 }
-.jr-row.is-full .jr-row__ra { background: var(--sun-300); color: #4A3200; }
+/* Every act has a card now, so the number badge carries the category
+   colour instead: scanning a long list, the colour is what tells you
+   where you are. */
+.jr-row.is-full .jr-row__ra { background: var(--tile-mid, var(--sun-300)); color: var(--tile-deep, #4A3200); }
 .jr-row__main { min-width: 0; display: grid; gap: 1px; }
 .jr-row__main b { font-size: .875rem; font-weight: 700; line-height: 1.25; color: var(--ink); }
 .jr-row__sub { font-size: .6875rem; font-weight: 700; color: var(--ink-soft); }
-.jr-row.is-full .jr-row__sub { color: var(--sun-700); }
+.jr-row.is-full .jr-row__sub { color: var(--ink-soft); font-style: italic; }
 .jr-row__go { display: grid; place-items: center; opacity: .55; }
 
 /* ---------- results ---------- */
@@ -762,7 +790,8 @@ body.jr-standalone {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .jr-cloud, .jr-hello__av, .jr-net__dot { animation: none !important; }
+  .jr-cloud, .jr-hello__av, .jr-net__dot,
+  .juan-arm-wave, .juan-body, .juan-shadow { animation: none !important; }
   /* The rays carry a positioning transform, so they get their resting
      transform back by hand instead of having animation stripped and the
      element left centred on its own top-left corner. */
