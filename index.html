@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Juan Rights — Find the law</title>
+<meta name="claude:search" content="The Juan Rights app on its own: describe a problem in Tagalog, Taglish or English and it returns the matching Philippine Republic Act, what you can say out loud, what the act does not cover, and the agency that enforces it. You can save a card to your own device and browse the acts by sector. A phone-shaped interface in soft claymorphism with a cartoon mascot. Like a know-your-rights pocket reference or a legal lookup tool.">
+<meta name="description" content="Describe what is happening in your own words. Juan Rights returns the Republic Act, what you can say, and the office that enforces it.">
+<meta name="theme-color" content="#BCE2FA">
+<link rel="icon" href="assets/app-icon.png">
+<link rel="apple-touch-icon" href="assets/app-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/app.css">
+<style>
+  /* print a Know Your Shield card on paper */
+  @media print {
+    .jr-top, .jr-nav, .jr-back, .jr-toast, .jr-btn, .jr-fine { display: none !important; }
+    .jr-app { height: auto !important; border: 0 !important; box-shadow: none !important; }
+    .jr-body { overflow: visible !important; }
+    body.jr-standalone { background: #fff !important; padding: 0 !important; display: block !important; }
+    .jr-shield { break-inside: avoid; }
+  }
+</style>
+</head>
+<body class="jr-standalone">
+
+<div id="app" data-juan-app></div>
+
+<script src="js/data.js"></script>
+<script src="js/juan.js"></script>
+<script src="js/app.js"></script>
+<script>
+  // Deep link: index.html#ra10932 opens that card directly.
+  window.addEventListener('DOMContentLoaded', () => {
+    const m = /^#ra(\d+)$/.exec(location.hash || '');
+    const app = document.getElementById('app').__app;
+    if (m && app) {
+      const act = window.JuanData.actByRA(m[1]);
+      if (act) app.go('card', { act });
+    }
+  });
+</script>
+</body>
+</html>

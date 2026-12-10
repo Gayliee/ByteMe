@@ -1,0 +1,128 @@
+/* ============================================================
+   JUAN RIGHTS — Design tokens
+   Style: Claymorphism (soft 3D, chunky, thick borders, double shadows)
+   Palette sampled from the Byte Me poster + brand mark.
+   ============================================================ */
+
+/* Baloo 2 + Nunito load from a <link> in each page's <head>, not an @import
+   here: a stylesheet that imports another costs an extra round trip before
+   any text can paint, and some sandboxed hosts allow the <link> form only. */
+
+:root {
+  /* ---- Brand: sun, sky, grass ---- */
+  --sun-100: #FFF3CE;
+  --sun-200: #FFE59A;
+  --sun-300: #FFD45C;
+  --sun-400: #FFC629;   /* poster ray yellow */
+  --sun-500: #F2A900;
+  --sun-700: #A96F00;   /* text-safe on cream */
+
+  --sky-050: #F0F9FF;
+  --sky-100: #DCF0FD;
+  --sky-200: #BCE2FA;
+  --sky-300: #8FCEF5;   /* poster sky */
+  --sky-400: #4FA9E8;
+  --sky-500: #1A7FD4;   /* wordmark blue */
+  --sky-600: #0E5FA8;
+  --sky-700: #0A4780;   /* text-safe link */
+
+  --leaf-100: #EEF8DC;
+  --leaf-200: #D9EFB0;
+  --leaf-300: #C3E38A;  /* poster grass */
+  --leaf-400: #9FD055;
+  --leaf-600: #5F8F22;
+
+  --clay-200: #F2DCBB;
+  --clay-300: #E0AE63;  /* salakot tan */
+  --clay-500: #B57C33;
+
+  --rose-300: #FFB3A7;
+  --rose-500: #E4572E;  /* destructive / "does not cover" */
+  --rose-700: #A8321A;
+
+  /* ---- Surfaces ---- */
+  --cream: #FFFBEF;
+  --paper: #FFFFFF;
+  --sand:  #FDF4DF;
+  --ink:   #16304F;     /* body text — 11.9:1 on cream */
+  --ink-soft: #46617E;  /* secondary — 5.4:1 on cream */
+  --ink-faint: #6B839C; /* 3.6:1 — large / non-text only */
+
+  /* ---- Semantic ---- */
+  --color-bg:        var(--cream);
+  --color-surface:   var(--paper);
+  --color-text:      var(--ink);
+  --color-text-soft: var(--ink-soft);
+  --color-primary:   var(--sky-500);
+  --color-on-primary:#FFFFFF;
+  --color-accent:    var(--sun-400);
+  --color-on-accent: #3D2A00;
+  --color-border:    #1B3B5F;
+  --color-ring:      var(--sky-600);
+
+  /* ---- Claymorphism: thick outline + double shadow ---- */
+  --stroke: 3px;
+  --stroke-thin: 2px;
+  --line: var(--stroke) solid var(--color-border);
+  --line-thin: var(--stroke-thin) solid var(--color-border);
+
+  --clay-lift:  0 6px 0 0 #1B3B5F, 0 10px 18px -6px rgba(22, 48, 79, .32);
+  --clay-rest:  0 4px 0 0 #1B3B5F, 0 8px 14px -6px rgba(22, 48, 79, .28);
+  --clay-press: 0 2px 0 0 #1B3B5F, 0 4px 8px -4px rgba(22, 48, 79, .26);
+  --clay-flat:  0 3px 0 0 rgba(27, 59, 95, .18);
+  --clay-inset: inset 0 3px 6px rgba(22, 48, 79, .10), inset 0 -2px 0 rgba(255,255,255,.7);
+
+  /* ---- Radius ---- */
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 30px;
+  --r-pill: 999px;
+
+  /* ---- Spacing (density 4 — standard) ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  /* ---- Type ---- */
+  --font-display: 'Baloo 2', 'Trebuchet MS', system-ui, sans-serif;
+  --font-body: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --t-xs: .75rem;
+  --t-sm: .875rem;
+  --t-base: 1rem;
+  --t-lg: 1.125rem;
+  --t-xl: 1.375rem;
+  --t-2xl: 1.75rem;
+  --t-3xl: clamp(2rem, 1.4rem + 2.6vw, 3rem);
+  --t-4xl: clamp(2.6rem, 1.4rem + 5.2vw, 4.75rem);
+
+  /* ---- Motion (tier: standard) ---- */
+  --ease-back: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --dur-fast: 140ms;
+  --dur-mid: 240ms;
+  --dur-slow: 420ms;
+
+  /* ---- Layout ---- */
+  --page: 1180px;
+  --page-wide: 1340px;
+  --z-nav: 100;
+  --z-sheet: 400;
+  --z-toast: 900;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
